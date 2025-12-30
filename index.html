@@ -1,0 +1,230 @@
+ <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Estoque de Cartuchos</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+.mobile #list { grid-template-columns: 1fr !important; }
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+</style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+<!-- LOGIN -->
+<div id="loginDiv" class="min-h-screen flex items-center justify-center">
+  <div class="bg-white p-8 rounded-xl shadow w-full max-w-sm">
+    <h2 class="text-2xl font-bold text-center mb-4">🔐 Login</h2>
+    <input id="user" placeholder="Usuário" class="w-full mb-3 p-2 border rounded">
+    <input id="pass" type="password" placeholder="Senha" class="w-full mb-4 p-2 border rounded">
+    <button onclick="login()" class="w-full bg-black text-white py-2 rounded">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden p-6 max-w-7xl mx-auto">
+
+  <!-- HEADER -->
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">📦 Estoque</h1>
+    <div class="flex gap-2">
+      <button onclick="toggleModo()" class="bg-gray-700 text-white btn">📱/🖥</button>
+      <button onclick="logout()" class="text-red-600 font-semibold">Sair</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-4 rounded shadow">
+      <p class="text-sm text-gray-500">Investido</p>
+      <h2 id="totalInvestido" class="text-xl font-bold">R$ 0,00</h2>
+    </div>
+    <div class="bg-white p-4 rounded shadow">
+      <p class="text-sm text-gray-500">Em estoque</p>
+      <h2 id="valorEstoque" class="text-xl font-bold text-green-600">R$ 0,00</h2>
+    </div>
+    <div class="bg-white p-4 rounded shadow">
+      <p class="text-sm text-gray-500">A caminho</p>
+      <h2 id="valorChegando" class="text-xl font-bold text-blue-600">R$ 0,00</h2>
+    </div>
+    <div class="bg-black text-white p-4 rounded shadow">
+      <p class="text-sm text-gray-300">Lucro</p>
+      <h2 id="lucroTotal" class="text-xl font-bold">R$ 0,00</h2>
+    </div>
+  </div>
+
+  <!-- ADD -->
+  <div class="bg-white p-4 rounded shadow mb-6">
+    <h3 class="font-bold mb-3">➕ Novo Cartucho</h3>
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-2">
+      <input id="nome" placeholder="Modelo" class="p-2 border rounded">
+      <input id="estoque" type="number" placeholder="Estoque" class="p-2 border rounded">
+      <input id="chegando" type="number" placeholder="A caminho" class="p-2 border rounded">
+      <input id="custo" type="number" placeholder="Custo R$" class="p-2 border rounded">
+      <input id="preco" type="number" placeholder="Venda R$" class="p-2 border rounded">
+    </div>
+    <button onclick="addCartucho()" class="mt-3 bg-green-600 text-white btn">
+      Adicionar
+    </button>
+  </div>
+
+  <!-- LISTA -->
+  <div id="list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+</div>
+
+<script>
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "1234";
+const loginDiv = document.getElementById("loginDiv");
+const app = document.getElementById("app");
+
+/* LOGIN */
+function login() {
+  if (user.value === ADMIN_USER && pass.value === ADMIN_PASS) {
+    localStorage.setItem("adminLogado", "true");
+    loginDiv.style.display = "none";
+    app.style.display = "block";
+  } else alert("Login inválido");
+}
+
+function logout() {
+  localStorage.removeItem("adminLogado");
+  location.reload();
+}
+
+/* MODO */
+function toggleModo() {
+  app.classList.toggle("mobile");
+}
+
+/* DADOS */
+let cartuchos = JSON.parse(localStorage.getItem("cartuchos")) || [];
+cartuchos = cartuchos.map(c => ({
+  ...c,
+  estoque: Number(c.estoque) || 0,
+  chegando: Number(c.chegando) || 0,
+  custo: Number(c.custo) || 0,
+  preco: Number(c.preco) || 0
+}));
+
+function salvar() {
+  localStorage.setItem("cartuchos", JSON.stringify(cartuchos));
+}
+
+/* CRUD */
+function addCartucho() {
+  cartuchos.push({
+    id: Date.now(),
+    nome: nome.value,
+    estoque: +estoque.value || 0,
+    chegando: +chegando.value || 0,
+    custo: +custo.value || 0,
+    preco: +preco.value || 0
+  });
+  nome.value = estoque.value = chegando.value = custo.value = preco.value = "";
+  salvar(); render();
+}
+
+function entrada(id) {
+  const c = cartuchos.find(x => x.id === id);
+  c.estoque++; salvar(); render();
+}
+
+function saida(id) {
+  const c = cartuchos.find(x => x.id === id);
+  if (c.estoque > 0) c.estoque--;
+  salvar(); render();
+}
+
+function editarChegando(id) {
+  const c = cartuchos.find(x => x.id === id);
+  const v = Number(prompt("Quantidade a caminho:", c.chegando));
+  if (!isNaN(v) && v >= 0) {
+    c.chegando = v;
+    salvar(); render();
+  }
+}
+
+function editarCusto(id) {
+  const c = cartuchos.find(x => x.id === id);
+  const v = Number(prompt("Novo custo:", c.custo));
+  if (!isNaN(v) && v >= 0) {
+    c.custo = v;
+    salvar(); render();
+  }
+}
+
+function editarPreco(id) {
+  const c = cartuchos.find(x => x.id === id);
+  const v = Number(prompt("Novo preço:", c.preco));
+  if (!isNaN(v) && v >= 0) {
+    c.preco = v;
+    salvar(); render();
+  }
+}
+
+function excluir(id) {
+  if (confirm("Excluir cartucho?")) {
+    cartuchos = cartuchos.filter(c => c.id !== id);
+    salvar(); render();
+  }
+}
+
+/* DASH */
+function atualizarDashboard() {
+  let invest = 0, est = 0, cheg = 0, lucro = 0;
+  cartuchos.forEach(c => {
+    invest += (c.estoque + c.chegando) * c.custo;
+    est += c.estoque * c.preco;
+    cheg += c.chegando * c.preco;
+    lucro += (c.preco - c.custo) * c.estoque;
+  });
+  totalInvestido.innerText = `R$ ${invest.toFixed(2)}`;
+  valorEstoque.innerText = `R$ ${est.toFixed(2)}`;
+  valorChegando.innerText = `R$ ${cheg.toFixed(2)}`;
+  lucroTotal.innerText = `R$ ${lucro.toFixed(2)}`;
+}
+
+/* RENDER */
+function render() {
+  list.innerHTML = "";
+  atualizarDashboard();
+  cartuchos.forEach(c => {
+    list.innerHTML += `
+      <div class="bg-white p-4 rounded shadow">
+        <h2 class="font-bold text-lg">${c.nome}</h2>
+        <p>📦 ${c.estoque} | 🚚 ${c.chegando}</p>
+        <p>💵 R$ ${c.custo} | 💰 R$ ${c.preco}</p>
+        <p class="font-bold">Lucro: R$ ${((c.preco - c.custo) * c.estoque).toFixed(2)}</p>
+
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button onclick="entrada(${c.id})" class="bg-green-500 text-white btn">+</button>
+          <button onclick="saida(${c.id})" class="bg-red-500 text-white btn">-</button>
+          <button onclick="editarChegando(${c.id})" class="bg-blue-500 text-white btn">🚚</button>
+          <button onclick="editarCusto(${c.id})" class="bg-yellow-500 text-white btn">💵</button>
+          <button onclick="editarPreco(${c.id})" class="bg-indigo-600 text-white btn">💰</button>
+          <button onclick="excluir(${c.id})" class="bg-gray-800 text-white btn">🗑</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+/* INIT */
+if (localStorage.getItem("adminLogado")) {
+  loginDiv.style.display = "none";
+  app.style.display = "block";
+}
+salvar(); render();
+</script>
+
+</body>
+</html>
